@@ -481,6 +481,8 @@ def render_input_form():
 
 def render_result(prediction: int, probabilities: np.ndarray):
     """Render prediction result with visual probability bar."""
+    classes = list(model.classes_)
+    prediction_index = classes.index(prediction)
     risk_class = ""
     risk_label = ""
     risk_desc = ""
@@ -501,8 +503,11 @@ def render_result(prediction: int, probabilities: np.ndarray):
         risk_desc = "Multiple indicators suggest significant risk. Please consult a healthcare professional promptly for comprehensive cardiac evaluation."
         prob_color = "var(--danger)"
 
-    # Probability of any disease (classes 1-4)
-    disease_prob = probabilities[1:].sum() * 100
+    # Class 0 means no disease; all other class probabilities indicate disease.
+    disease_prob = sum(
+        probability for class_id, probability in zip(classes, probabilities)
+        if class_id != 0
+    ) * 100
 
     st.markdown(f'''
     <div class="result-card {risk_class}">
@@ -512,7 +517,7 @@ def render_result(prediction: int, probabilities: np.ndarray):
             <div class="probability-fill" style="width: {disease_prob:.1f}%; background: {prob_color};"></div>
         </div>
         <div style="font-size: 0.9rem; color: var(--text-muted);">
-            Model confidence: {probabilities[prediction]*100:.1f}% | Disease probability: {disease_prob:.1f}%
+            Model confidence: {probabilities[prediction_index]*100:.1f}% | Disease probability: {disease_prob:.1f}%
         </div>
     </div>
     ''', unsafe_allow_html=True)
@@ -520,8 +525,8 @@ def render_result(prediction: int, probabilities: np.ndarray):
     # Show all class probabilities
     with st.expander("View detailed class probabilities"):
         prob_df = pd.DataFrame({
-            'Condition': [target_names[i] for i in range(5)],
-            'Probability': [f"{p*100:.1f}%" for p in probabilities]
+            'Condition': [target_names.get(class_id, f"Class {class_id}") for class_id in classes],
+            'Probability': [f"{probability*100:.1f}%" for probability in probabilities]
         })
         st.dataframe(prob_df, hide_index=True, use_container_width=True)
 
